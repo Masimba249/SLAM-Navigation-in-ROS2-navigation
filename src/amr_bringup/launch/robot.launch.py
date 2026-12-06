@@ -13,7 +13,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription,
-                            TimerAction)
+                            OpaqueFunction, TimerAction)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration
@@ -21,16 +21,19 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 
-def generate_launch_description():
+def robot(context):
     pkg_desc = get_package_share_directory('amr_description')
     pkg_slam = get_package_share_directory('amr_slam')
     pkg_nav = get_package_share_directory('amr_navigation')
 
-    ns = LaunchConfiguration('namespace')
-    x = LaunchConfiguration('x')
-    y = LaunchConfiguration('y')
-    yaw = LaunchConfiguration('yaw')
-    use_sim_time = LaunchConfiguration('use_sim_time')
+    # Resolve the arguments now. Launch configurations are global: when this
+    # file is included once per robot, a LaunchConfiguration read later (in
+    # the delayed SLAM / Nav2 timers below) would see the LAST robot's values.
+    arg = lambda name: LaunchConfiguration(name).perform(context)  # noqa: E731
+    ns, x, y, yaw = arg('namespace'), arg('x'), arg('y'), arg('yaw')
+    use_sim_time = arg('use_sim_time')                  # for included launch files
+    sim_time = use_sim_time.lower() in ('true', '1')    # for node parameters
+    run_slam, run_nav2 = arg('slam'), arg('nav2')
 
     robot_description = ParameterValue(
         Command(['xacro ', os.path.join(pkg_desc, 'urdf', 'robot.urdf.xacro'),
@@ -42,7 +45,7 @@ def generate_launch_description():
         executable='robot_state_publisher',
         namespace=ns,
         parameters=[{
-            'use_sim_time': use_sim_time,
+            'use_sim_time': sim_time,
             'robot_description': robot_description,
             'frame_prefix': [ns, '/'],
         }],
@@ -72,7 +75,7 @@ def generate_launch_description():
             ['/', ns, '/tf_gz@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V'],
         ],
         remappings=[(['/', ns, '/tf_gz'], '/tf')],
-        parameters=[{'use_sim_time': use_sim_time}],
+        parameters=[{'use_sim_time': sim_time}],
         output='screen',
     )
 
@@ -83,21 +86,25 @@ def generate_launch_description():
         namespace=ns,
         arguments=['--x', x, '--y', y, '--yaw', yaw,
                    '--frame-id', 'map', '--child-frame-id', [ns, '/map']],
-        parameters=[{'use_sim_time': use_sim_time}],
+        parameters=[{'use_sim_time': sim_time}],
     )
 
     slam = TimerAction(period=3.0, actions=[IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(pkg_slam, 'launch', 'slam.launch.py')),
         launch_arguments={'namespace': ns, 'use_sim_time': use_sim_time}.items(),
-        condition=IfCondition(LaunchConfiguration('slam')),
+        condition=IfCondition(run_slam),
     )])
 
     nav2 = TimerAction(period=6.0, actions=[IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(pkg_nav, 'launch', 'navigation.launch.py')),
         launch_arguments={'namespace': ns, 'use_sim_time': use_sim_time}.items(),
-        condition=IfCondition(LaunchConfiguration('nav2')),
+        condition=IfCondition(run_nav2),
     )])
 
+    return [robot_state_publisher, spawn, bridge, map_anchor, slam, nav2]
+
+
+def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('namespace', default_value='robot1'),
         DeclareLaunchArgument('x', default_value='0.0'),
@@ -106,10 +113,5 @@ def generate_launch_description():
         DeclareLaunchArgument('use_sim_time', default_value='true'),
         DeclareLaunchArgument('slam', default_value='true'),
         DeclareLaunchArgument('nav2', default_value='true'),
-        robot_state_publisher,
-        spawn,
-        bridge,
-        map_anchor,
-        slam,
-        nav2,
+        OpaqueFunction(function=robot),
     ])
