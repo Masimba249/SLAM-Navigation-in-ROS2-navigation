@@ -13,12 +13,23 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription,
-                            OpaqueFunction, TimerAction)
+                            OpaqueFunction, SetEnvironmentVariable, TimerAction)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
+
+
+def gz_partition():
+    """Gazebo transport partition for this launch.
+
+    Gazebo's transport ignores ROS_DOMAIN_ID: two simulations on one machine
+    share topics like /robot1/cmd_vel and drive each other's robots. Tie the
+    partition to the ROS domain (unless GZ_PARTITION is already set) so each
+    ROS domain gets its own Gazebo.
+    """
+    return os.environ.get('GZ_PARTITION') or f"amr_fleet_{os.environ.get('ROS_DOMAIN_ID', '0')}"
 
 
 def robot(context):
@@ -113,5 +124,6 @@ def generate_launch_description():
         DeclareLaunchArgument('use_sim_time', default_value='true'),
         DeclareLaunchArgument('slam', default_value='true'),
         DeclareLaunchArgument('nav2', default_value='true'),
+        SetEnvironmentVariable('GZ_PARTITION', gz_partition()),
         OpaqueFunction(function=robot),
     ])
