@@ -8,7 +8,6 @@ instead of all exploring the same aisle. Works for any number of robots,
 including one.
 """
 import math
-import time
 
 import numpy as np
 import rclpy
@@ -35,7 +34,7 @@ class Robot:
         self.client = ActionClient(node, NavigateToPose, f'/{ns}/navigate_to_pose')
         self.goal = None              # (x, y) while busy
         self.handle = None
-        self.started = 0.0
+        self.started = 0.0           # sim time (s) the goal was sent
 
     @property
     def busy(self):
@@ -74,6 +73,9 @@ class FleetExplorer(Node):
         self.timer = self.create_timer(1.0, self.tick)
         self.get_logger().info(f'Coordinating exploration for {", ".join(self.robots)}')
 
+    def now_s(self):
+        return self.get_clock().now().nanoseconds * 1e-9
+
     def _on_map(self, msg):
         self.map = msg
 
@@ -89,7 +91,9 @@ class FleetExplorer(Node):
     def tick(self):
         if self.map is None:
             return
-        now = time.monotonic()
+        # Simulated time: under load Gazebo runs slower than real time, and a
+        # wall-clock timeout would cancel goals the robot is still driving to.
+        now = self.now_s()
         for r in self.robots.values():
             if r.busy and r.handle is not None and now - r.started > self.goal_timeout:
                 self.get_logger().info(f'{r.ns}: goal timed out, cancelling')
@@ -140,7 +144,7 @@ class FleetExplorer(Node):
         pose.pose.orientation.w = math.cos(yaw / 2.0)
 
         robot.goal = (x, y)
-        robot.started = time.monotonic()
+        robot.started = self.now_s()
         self.attempted.append((x, y))
         self.get_logger().info(f'{robot.ns}: heading to frontier ({x:.2f}, {y:.2f})')
         goal = NavigateToPose.Goal()

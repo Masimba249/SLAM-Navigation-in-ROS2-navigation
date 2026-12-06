@@ -21,6 +21,7 @@ from launch_ros.actions import Node
 
 # Docks on the west side of the warehouse, facing the racks.
 WAREHOUSE_POSES = '-5.0,-1.2,0.0; -5.0,0.0,0.0; -5.0,1.2,0.0'
+ROBOT_STAGGER = 10.0   # seconds between robots
 
 
 def parse_poses(text):
@@ -43,9 +44,11 @@ def fleet(context):
 
     actions = []
     for i, (ns, (x, y, yaw)) in enumerate(zip(robots, poses)):
-        # Stagger the robots so their SLAM / Nav2 start-up does not all land
-        # on the CPU at once.
-        actions.append(TimerAction(period=2.0 + 2.0 * i, actions=[IncludeLaunchDescription(
+        # Stagger the robots so each one's Nav2 is up before the next starts.
+        # Bringing several Nav2 stacks up at once overloads DDS discovery, and
+        # Fast DDS then drops lifecycle service replies (a Nav2 stack stalls
+        # half-configured).
+        actions.append(TimerAction(period=2.0 + ROBOT_STAGGER * i, actions=[IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(pkg_bringup, 'launch', 'robot.launch.py')),
             launch_arguments={
                 'namespace': ns, 'x': str(x), 'y': str(y), 'yaw': str(yaw),
@@ -60,7 +63,7 @@ def fleet(context):
         parameters=[{'use_sim_time': True, 'robots': robots}],
     )]))
 
-    actions.append(TimerAction(period=10.0 + 2.0 * num, actions=[Node(
+    actions.append(TimerAction(period=10.0 + ROBOT_STAGGER * num, actions=[Node(
         package='amr_explore',
         executable='fleet_explorer',
         name='fleet_explorer',

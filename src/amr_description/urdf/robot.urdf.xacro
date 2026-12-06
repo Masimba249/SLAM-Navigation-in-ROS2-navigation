@@ -121,16 +121,17 @@
   <gazebo>
     <!-- Skid steering: turns the body twist on /<ns>/cmd_vel into belt speeds
          and publishes odometry plus the <ns>/odom -> <ns>/base_footprint TF.
-         The simulated tracks scrub ~10% when turning: steering_efficiency 0.9
-         speeds the belts up to match, so the body turns at the commanded rate.
-         (Odometry is computed from belt speeds and reads ~10% high in yaw;
-         slam_toolbox's scan matching corrects it, as on the real robot.) -->
+         Tracks scrub when turning: in simulation the body turns at 0.89x the
+         rate the belt speeds imply for the physical 0.1439 m separation. As
+         real skid-steer firmware does, the drive uses a calibrated EFFECTIVE
+         separation (0.1439 / 0.89) instead, so the commanded, actual and
+         odometry turn rates agree. -->
     <plugin filename="gz-sim-tracked-vehicle-system" name="gz::sim::systems::TrackedVehicle">
       <left_track><link>left_track</link></left_track>
       <right_track><link>right_track</link></right_track>
-      <tracks_separation>${track_separation}</tracks_separation>
+      <tracks_separation>${track_separation / 0.89}</tracks_separation>
       <tracks_height>0.075</tracks_height>
-      <steering_efficiency>0.9</steering_efficiency>
+      <steering_efficiency>1.0</steering_efficiency>
       <topic>/${ns}/cmd_vel</topic>
       <odom_topic>/${ns}/odom</odom_topic>
       <tf_topic>/${ns}/tf_gz</tf_topic>

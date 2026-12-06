@@ -37,7 +37,7 @@ def robot(context):
 
     robot_description = ParameterValue(
         Command(['xacro ', os.path.join(pkg_desc, 'urdf', 'robot.urdf.xacro'),
-                 ' ns:=', ns]),
+                 f' ns:={ns}']),
         value_type=str)
 
     robot_state_publisher = Node(
@@ -47,7 +47,7 @@ def robot(context):
         parameters=[{
             'use_sim_time': sim_time,
             'robot_description': robot_description,
-            'frame_prefix': [ns, '/'],
+            'frame_prefix': f'{ns}/',
         }],
         output='screen',
     )
@@ -55,7 +55,7 @@ def robot(context):
     spawn = Node(
         package='ros_gz_sim',
         executable='create',
-        arguments=['-name', ns, '-topic', ['/', ns, '/robot_description'],
+        arguments=['-name', ns, '-topic', f'/{ns}/robot_description',
                    '-x', x, '-y', y, '-z', '0.01', '-Y', yaw],
         output='screen',
     )
@@ -68,13 +68,13 @@ def robot(context):
         name='gz_bridge',
         namespace=ns,
         arguments=[
-            ['/', ns, '/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist'],
-            ['/', ns, '/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry'],
-            ['/', ns, '/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan'],
-            ['/', ns, '/imu@sensor_msgs/msg/Imu[gz.msgs.IMU'],
-            ['/', ns, '/tf_gz@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V'],
+            f'/{ns}/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
+            f'/{ns}/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
+            f'/{ns}/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
+            f'/{ns}/imu@sensor_msgs/msg/Imu[gz.msgs.IMU',
+            f'/{ns}/tf_gz@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V',
         ],
-        remappings=[(['/', ns, '/tf_gz'], '/tf')],
+        remappings=[(f'/{ns}/tf_gz', '/tf')],
         parameters=[{'use_sim_time': sim_time}],
         output='screen',
     )
@@ -85,7 +85,7 @@ def robot(context):
         name='map_anchor',
         namespace=ns,
         arguments=['--x', x, '--y', y, '--yaw', yaw,
-                   '--frame-id', 'map', '--child-frame-id', [ns, '/map']],
+                   '--frame-id', 'map', '--child-frame-id', f'{ns}/map'],
         parameters=[{'use_sim_time': sim_time}],
     )
 
