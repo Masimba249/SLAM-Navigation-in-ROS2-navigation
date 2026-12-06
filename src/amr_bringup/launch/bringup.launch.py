@@ -1,120 +1,107 @@
+"""Multi-robot SLAM + Nav2 fleet of Waveshare UGV Beasts in Gazebo Harmonic.
+
+    ros2 launch amr_bringup bringup.launch.py                 # 3 robots, warehouse
+    ros2 launch amr_bringup bringup.launch.py num_robots:=1
+    ros2 launch amr_bringup bringup.launch.py explore:=false headless:=true
+
+Per robot (namespace robotN): Gazebo model + bridge, slam_toolbox and Nav2.
+Fleet level: map_merger fuses the robots' maps into the shared /map that
+every robot plans on, and fleet_explorer hands each robot its own frontier.
+"""
 import os
+
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import (
-    IncludeLaunchDescription, DeclareLaunchArgument, TimerAction
-)
+from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription,
+                            OpaqueFunction, TimerAction)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration, Command
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
-from ament_index_python.packages import get_package_share_directory
+
+# Docks on the west side of the warehouse, facing the racks.
+WAREHOUSE_POSES = '-5.0,-1.2,0.0; -5.0,0.0,0.0; -5.0,1.2,0.0'
+
+
+def parse_poses(text):
+    poses = []
+    for item in text.split(';'):
+        if item.strip():
+            x, y, yaw = (float(v) for v in item.split(','))
+            poses.append((x, y, yaw))
+    return poses
+
+
+def fleet(context):
+    pkg_bringup = get_package_share_directory('amr_bringup')
+    num = int(LaunchConfiguration('num_robots').perform(context))
+    poses = parse_poses(LaunchConfiguration('spawn_poses').perform(context))
+    if num < 1 or num > len(poses):
+        raise RuntimeError(f'num_robots={num} but spawn_poses has {len(poses)} poses')
+    robots = [f'robot{i + 1}' for i in range(num)]
+    use_sim_time = LaunchConfiguration('use_sim_time')
+
+    actions = []
+    for i, (ns, (x, y, yaw)) in enumerate(zip(robots, poses)):
+        # Stagger the robots so their SLAM / Nav2 start-up does not all land
+        # on the CPU at once.
+        actions.append(TimerAction(period=2.0 + 2.0 * i, actions=[IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(pkg_bringup, 'launch', 'robot.launch.py')),
+            launch_arguments={
+                'namespace': ns, 'x': str(x), 'y': str(y), 'yaw': str(yaw),
+                'use_sim_time': use_sim_time,
+            }.items())]))
+
+    actions.append(TimerAction(period=4.0, actions=[Node(
+        package='amr_fleet',
+        executable='map_merger',
+        name='map_merger',
+        output='screen',
+        parameters=[{'use_sim_time': True, 'robots': robots}],
+    )]))
+
+    actions.append(TimerAction(period=10.0 + 2.0 * num, actions=[Node(
+        package='amr_explore',
+        executable='fleet_explorer',
+        name='fleet_explorer',
+        output='screen',
+        parameters=[{'use_sim_time': True, 'robots': robots}],
+        condition=IfCondition(LaunchConfiguration('explore')),
+    )]))
+    return actions
 
 
 def generate_launch_description():
+    pkg_gazebo = get_package_share_directory('amr_gazebo')
+    pkg_desc = get_package_share_directory('amr_description')
 
-    use_sim_time = LaunchConfiguration('use_sim_time', default='true')
-    slam_mode    = LaunchConfiguration('slam_mode',    default='mapping')
-    explore      = LaunchConfiguration('explore',      default='true')
+    gazebo = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(pkg_gazebo, 'launch', 'gazebo.launch.py')),
+        launch_arguments={
+            'world': LaunchConfiguration('world'),
+            'headless': LaunchConfiguration('headless'),
+        }.items())
 
-    # ── Package paths ────────────────────────────────────────────────────────
-    pkg_gazebo  = get_package_share_directory('amr_gazebo')
-    pkg_desc    = get_package_share_directory('amr_description')
-    pkg_slam    = get_package_share_directory('amr_slam')
-    pkg_nav     = get_package_share_directory('amr_navigation')
-    pkg_explore = get_package_share_directory('amr_explore')
-
-    # ── 1. Gazebo world ──────────────────────────────────────────────────────
-    gazebo_launch = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(pkg_gazebo, 'launch', 'gazebo.launch.py')
-        )
-    )
-
-    # ── 2. Robot state publisher ─────────────────────────────────────────────
-    robot_description_path = os.path.join(
-        pkg_desc, 'urdf', 'robot.urdf.xacro'
-    )
-    robot_description = Command(['xacro ', robot_description_path])
-    robot_state_publisher = Node(
-        package='robot_state_publisher',
-        executable='robot_state_publisher',
-        parameters=[{
-            'use_sim_time': use_sim_time,
-            'robot_description': robot_description
-        }],
-        output='screen'
-    )
-
-    # ── 3. Spawn robot in Gazebo (Harmonic / gz-sim) ─────────────────────────
-    spawn_robot = Node(
-        package='ros_gz_sim',
-        executable='create',
-        arguments=[
-            '-name', 'amr_robot',
-            '-topic', 'robot_description',
-            '-x', '0.0', '-y', '0.0', '-z', '0.05'
-        ],
-        output='screen'
-    )
-
-    # ── 4. SLAM Toolbox (delayed 3s to let Gazebo fully load) ────────────────
-    slam_launch = TimerAction(
-        period=3.0,
-        actions=[IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(
-                os.path.join(pkg_slam, 'launch', 'slam.launch.py')
-            ),
-            launch_arguments={
-                'use_sim_time': use_sim_time,
-                'slam_mode': slam_mode
-            }.items()
-        )]
-    )
-
-    # ── 5. Nav2 (delayed 5s to let SLAM initialise) ──────────────────────────
-    nav2_launch = TimerAction(
-        period=5.0,
-        actions=[IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(
-                os.path.join(pkg_nav, 'launch', 'navigation.launch.py')
-            ),
-            launch_arguments={'use_sim_time': use_sim_time}.items()
-        )]
-    )
-
-    # ── 6. Frontier exploration (delayed 8s so Nav2/SLAM are up first) ───────
-    explore_launch = TimerAction(
-        period=8.0,
-        actions=[IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(
-                os.path.join(pkg_explore, 'launch', 'explore.launch.py')
-            ),
-            condition=IfCondition(explore)
-        )]
-    )
-
-    # ── 7. RViz2 ─────────────────────────────────────────────────────────────
-    rviz_config = os.path.join(pkg_desc, 'rviz', 'robot_view.rviz')
-    rviz = TimerAction(
-        period=6.0,
-        actions=[Node(
-            package='rviz2',
-            executable='rviz2',
-            arguments=['-d', rviz_config],
-            parameters=[{'use_sim_time': use_sim_time}],
-            output='screen'
-        )]
-    )
+    rviz = TimerAction(period=6.0, actions=[Node(
+        package='rviz2',
+        executable='rviz2',
+        arguments=['-d', os.path.join(pkg_desc, 'rviz', 'robot_view.rviz')],
+        parameters=[{'use_sim_time': LaunchConfiguration('use_sim_time')}],
+        output='screen',
+        condition=IfCondition(LaunchConfiguration('rviz')),
+    )])
 
     return LaunchDescription([
+        DeclareLaunchArgument('num_robots', default_value='3'),
+        DeclareLaunchArgument('world', default_value='warehouse.world'),
+        DeclareLaunchArgument('spawn_poses', default_value=WAREHOUSE_POSES,
+                              description='"x,y,yaw; x,y,yaw; ..." one per robot'),
         DeclareLaunchArgument('use_sim_time', default_value='true'),
-        DeclareLaunchArgument('slam_mode',    default_value='mapping'),
-        DeclareLaunchArgument('explore',      default_value='true'),
-        gazebo_launch,
-        robot_state_publisher,
-        spawn_robot,
-        slam_launch,
-        nav2_launch,
-        explore_launch,
+        DeclareLaunchArgument('explore', default_value='true'),
+        DeclareLaunchArgument('rviz', default_value='true'),
+        DeclareLaunchArgument('headless', default_value='false',
+                              description='Gazebo server only, no Gazebo GUI'),
+        gazebo,
+        OpaqueFunction(function=fleet),
         rviz,
     ])

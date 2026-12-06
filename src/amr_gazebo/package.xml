@@ -3,7 +3,7 @@
 <package format="3">
   <name>amr_gazebo</name>
   <version>0.1.0</version>
-  <description>Gazebo Classic world and simulation launch for the AMR</description>
+  <description>Gazebo Harmonic worlds and simulation launch for the UGV Beast fleet</description>
   <maintainer email="Masimba249@gmail.com">Masimba</maintainer>
   <license>Apache-2.0</license>
 

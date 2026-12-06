@@ -1,30 +1,64 @@
+"""Gazebo Harmonic world plus the /clock bridge.
+
+Robots are spawned separately (amr_bringup/launch/robot.launch.py), each with
+its own namespaced bridge, so this launch file is robot-agnostic.
+"""
 import os
-from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription
-from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch_ros.actions import Node
+
 from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import (AppendEnvironmentVariable, DeclareLaunchArgument,
+                            IncludeLaunchDescription)
+from launch.conditions import IfCondition, UnlessCondition
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch_ros.actions import Node
 
 
 def generate_launch_description():
     pkg_ros_gz_sim = get_package_share_directory('ros_gz_sim')
     pkg_amr_gazebo = get_package_share_directory('amr_gazebo')
-    world = os.path.join(pkg_amr_gazebo, 'worlds', 'amr_world.world')
-    bridge_config = os.path.join(pkg_amr_gazebo, 'config', 'gz_bridge.yaml')
+    pkg_amr_description = get_package_share_directory('amr_description')
+
+    world = LaunchConfiguration('world')
+    headless = LaunchConfiguration('headless')
+
+    # The URDF's package://amr_description/... mesh URIs become
+    # model://amr_description/... in Gazebo; resolve them from share/.
+    resource_path = AppendEnvironmentVariable(
+        'GZ_SIM_RESOURCE_PATH', os.path.dirname(pkg_amr_description))
+
+    world_path = PathJoinSubstitution([pkg_amr_gazebo, 'worlds', world])
+    gz_sim_launch = os.path.join(pkg_ros_gz_sim, 'launch', 'gz_sim.launch.py')
 
     gz_sim = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(pkg_ros_gz_sim, 'launch', 'gz_sim.launch.py')
-        ),
-        launch_arguments={'gz_args': f'-r {world}'}.items()
+        PythonLaunchDescriptionSource(gz_sim_launch),
+        launch_arguments={'gz_args': ['-r ', world_path]}.items(),
+        condition=UnlessCondition(headless),
+    )
+    # -s: server only, no GUI window (sensors still render offscreen)
+    gz_sim_headless = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(gz_sim_launch),
+        launch_arguments={'gz_args': ['-r -s ', world_path]}.items(),
+        condition=IfCondition(headless),
     )
 
-    bridge = Node(
+    clock_bridge = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
-        name='ros_gz_bridge',
-        parameters=[{'config_file': bridge_config, 'use_sim_time': True}],
-        output='screen'
+        name='clock_bridge',
+        arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock'],
+        parameters=[{'use_sim_time': True}],
+        output='screen',
     )
 
-    return LaunchDescription([gz_sim, bridge])
+    return LaunchDescription([
+        DeclareLaunchArgument('world', default_value='warehouse.world',
+                              description='World file in amr_gazebo/worlds'),
+        DeclareLaunchArgument('headless', default_value='false',
+                              description='Run the Gazebo server without its GUI'),
+        resource_path,
+        gz_sim,
+        gz_sim_headless,
+        clock_bridge,
+    ])

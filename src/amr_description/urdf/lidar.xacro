@@ -1,7 +1,10 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
-  <xacro:macro name="lidar_sensor" params="parent xyz">
+  <!-- 360 degree 2D LiDAR (D500 / LD19 class). Publishes /<ns>/scan in the
+       <ns>/lidar_link frame. min range 0.17 m is the render near-clip plane:
+       everything of the robot itself lies closer than that in the scan plane. -->
+  <xacro:macro name="lidar_sensor" params="parent xyz ns">
     <joint name="lidar_joint" type="fixed">
       <parent link="${parent}"/>
       <child link="lidar_link"/>
@@ -9,24 +12,17 @@
     </joint>
 
     <link name="lidar_link">
-      <visual>
-        <geometry><cylinder radius="0.04" length="0.05"/></geometry>
-        <material name="black"><color rgba="0.1 0.1 0.1 1"/></material>
-      </visual>
-      <collision>
-        <geometry><cylinder radius="0.04" length="0.05"/></geometry>
-      </collision>
       <inertial>
-        <mass value="0.2"/>
-        <inertia ixx="0.001" ixy="0" ixz="0" iyy="0.001" iyz="0" izz="0.001"/>
+        <mass value="0.05"/>
+        <inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/>
       </inertial>
     </link>
 
     <gazebo reference="lidar_link">
       <sensor type="gpu_lidar" name="lidar_sensor">
         <pose>0 0 0 0 0 0</pose>
-        <topic>/scan</topic>
-        <gz_frame_id>lidar_link</gz_frame_id>
+        <topic>/${ns}/scan</topic>
+        <gz_frame_id>${ns}/lidar_link</gz_frame_id>
         <visualize>false</visualize>
         <always_on>true</always_on>
         <update_rate>10</update_rate>
@@ -40,7 +36,7 @@
             </horizontal>
           </scan>
           <range>
-            <min>0.12</min>
+            <min>0.17</min>
             <max>12.0</max>
             <resolution>0.01</resolution>
           </range>

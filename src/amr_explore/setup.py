@@ -17,12 +17,12 @@ setup(
     zip_safe=True,
     maintainer='Masimba',
     maintainer_email='Masimba249@gmail.com',
-    description='Frontier-based autonomous exploration for the AMR',
+    description='Frontier-based fleet exploration coordinator for the UGV Beast fleet',
     license='Apache-2.0',
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            'frontier_explorer = amr_explore.frontier_explorer:main',
+            'fleet_explorer = amr_explore.fleet_explorer:main',
         ],
     },
 )
