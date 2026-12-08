@@ -1,7 +1,8 @@
 <?xml version="1.0"?>
 <!--
   Warehouse for the multi-robot demo: a 12 x 8 m hall with three 6 m shelf
-  racks (1.4 m aisles), pallets and a small office. Robots spawn on the west
+  racks (1.4 m aisles), pallets, a small office and ten 0.5 m support
+  columns (the point landmarks amr_ekf's EKF-SLAM maps). Robots spawn on the west
   side, facing the racks (see amr_bringup/launch/bringup.launch.py).
 -->
 <sdf version="1.9">
@@ -154,6 +155,96 @@
         <collision name="collision"><geometry><box><size>0.6 0.6 0.7</size></box></geometry></collision>
         <visual name="visual"><geometry><box><size>0.6 0.6 0.7</size></box></geometry>
           <material><ambient>0.6 0.45 0.25 1</ambient><diffuse>0.6 0.45 0.25 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="column_1">
+      <static>true</static>
+      <pose>-4.5 2.0 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry>
+          <material><ambient>0.85 0.65 0.1 1</ambient><diffuse>0.85 0.65 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="column_2">
+      <static>true</static>
+      <pose>-4.5 -2.0 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry>
+          <material><ambient>0.85 0.65 0.1 1</ambient><diffuse>0.85 0.65 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="column_3">
+      <static>true</static>
+      <pose>-2.0 3.6 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry>
+          <material><ambient>0.85 0.65 0.1 1</ambient><diffuse>0.85 0.65 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="column_4">
+      <static>true</static>
+      <pose>-2.0 -3.6 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry>
+          <material><ambient>0.85 0.65 0.1 1</ambient><diffuse>0.85 0.65 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="column_5">
+      <static>true</static>
+      <pose>2.0 3.6 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry>
+          <material><ambient>0.85 0.65 0.1 1</ambient><diffuse>0.85 0.65 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="column_6">
+      <static>true</static>
+      <pose>2.0 -3.6 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry>
+          <material><ambient>0.85 0.65 0.1 1</ambient><diffuse>0.85 0.65 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="column_7">
+      <static>true</static>
+      <pose>4.2 1.0 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry>
+          <material><ambient>0.85 0.65 0.1 1</ambient><diffuse>0.85 0.65 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="column_8">
+      <static>true</static>
+      <pose>5.5 0.6 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry>
+          <material><ambient>0.85 0.65 0.1 1</ambient><diffuse>0.85 0.65 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="column_9">
+      <static>true</static>
+      <pose>-5.5 3.4 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry>
+          <material><ambient>0.85 0.65 0.1 1</ambient><diffuse>0.85 0.65 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="column_10">
+      <static>true</static>
+      <pose>-5.5 -3.4 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.25</radius><length>3.0</length></cylinder></geometry>
+          <material><ambient>0.85 0.65 0.1 1</ambient><diffuse>0.85 0.65 0.1 1</diffuse></material></visual>
       </link>
     </model>
   </world>
