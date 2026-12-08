@@ -43,8 +43,8 @@ class EkfSlamNode(Node):
         self.declare_parameter('base_frame', 'base_footprint')
         self.declare_parameter('pole_radius', 0.25)
         self.declare_parameter('max_landmark_range', 6.0)
-        self.declare_parameter('range_std', 0.05)
-        self.declare_parameter('bearing_std_deg', 2.0)
+        self.declare_parameter('range_std', 0.03)
+        self.declare_parameter('bearing_std_deg', 1.0)
         g = lambda n: self.get_parameter(n).value  # noqa: E731
         self.map_frame, self.base_frame = g('map_frame'), g('base_frame')
         self.pole_radius = g('pole_radius')
@@ -110,8 +110,10 @@ class EkfSlamNode(Node):
         self.stats['scans'] += 1
         self.stats['associated'] += st.associated
         self.stats['nis'] += st.nis
-        if st.new_landmarks:
-            self.get_logger().info(f'New column landmark: {self.slam.num_landmarks} mapped')
+        for j in range(self.slam.num_landmarks - st.new_landmarks, self.slam.num_landmarks):
+            mx, my = self.slam.landmark(j)
+            self.get_logger().info(f'New column landmark #{j + 1} at ({mx:.2f}, {my:.2f}) '
+                                   f'in {self.map_frame}')
         self.publish_pose(scan.header.stamp)
 
     def publish_pose(self, stamp):
