@@ -149,4 +149,19 @@
     </plugin>
   </gazebo>
 
+  <gazebo>
+    <!-- SIMULATION ONLY: where the robot really is, in the world frame (the
+         fleet frame `map`). Used by amr_ekf's evaluator to score the pose
+         estimators; a real robot has no such topic. Its TF goes to a gz
+         topic that is never bridged. -->
+    <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+      <odom_frame>map</odom_frame>
+      <robot_base_frame>${ns}/ground_truth</robot_base_frame>
+      <odom_topic>/${ns}/ground_truth</odom_topic>
+      <tf_topic>/${ns}/ground_truth_tf</tf_topic>
+      <odom_publish_frequency>50</odom_publish_frequency>
+      <dimensions>2</dimensions>
+    </plugin>
+  </gazebo>
+
 </robot>

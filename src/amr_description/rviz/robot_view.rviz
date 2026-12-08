@@ -1,6 +1,8 @@
 # RViz view of the whole fleet: the merged fleet map (/map) plus, per robot,
 # its model, LiDAR scan and global plan in its own colour. Fixed frame is the
 # shared fleet frame `map`. The 2D Goal tool sends goals to robot1.
+# Per robot, amr_ekf's EKF-SLAM: mapped columns with 3-sigma ellipses, and
+# its estimated path.
 Panels:
   - Class: rviz_common/Displays
     Help Height: 70
@@ -99,6 +101,34 @@ Visualization Manager:
             Reliability Policy: Reliable
             Value: /robot1/plan
           Value: true
+        - Class: rviz_default_plugins/MarkerArray
+          Enabled: true
+          Name: EKF-SLAM columns
+          Namespaces:
+            columns: true
+            uncertainty: true
+          Topic:
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+            Value: /robot1/ekf_slam/landmarks
+          Value: true
+        - Alpha: 1
+          Class: rviz_default_plugins/Path
+          Color: 230; 25; 75
+          Enabled: true
+          Line Style: Lines
+          Line Width: 0.03
+          Name: EKF-SLAM path
+          Pose Style: None
+          Topic:
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+            Value: /robot1/ekf_slam/path
+          Value: true
     - Class: rviz_common/Group
       Name: robot2
       Enabled: true
@@ -154,6 +184,34 @@ Visualization Manager:
             Reliability Policy: Reliable
             Value: /robot2/plan
           Value: true
+        - Class: rviz_default_plugins/MarkerArray
+          Enabled: true
+          Name: EKF-SLAM columns
+          Namespaces:
+            columns: true
+            uncertainty: true
+          Topic:
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+            Value: /robot2/ekf_slam/landmarks
+          Value: true
+        - Alpha: 1
+          Class: rviz_default_plugins/Path
+          Color: 60; 180; 75
+          Enabled: true
+          Line Style: Lines
+          Line Width: 0.03
+          Name: EKF-SLAM path
+          Pose Style: None
+          Topic:
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+            Value: /robot2/ekf_slam/path
+          Value: true
     - Class: rviz_common/Group
       Name: robot3
       Enabled: true
@@ -208,6 +266,34 @@ Visualization Manager:
             History Policy: Keep Last
             Reliability Policy: Reliable
             Value: /robot3/plan
+          Value: true
+        - Class: rviz_default_plugins/MarkerArray
+          Enabled: true
+          Name: EKF-SLAM columns
+          Namespaces:
+            columns: true
+            uncertainty: true
+          Topic:
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+            Value: /robot3/ekf_slam/landmarks
+          Value: true
+        - Alpha: 1
+          Class: rviz_default_plugins/Path
+          Color: 0; 130; 200
+          Enabled: true
+          Line Style: Lines
+          Line Width: 0.03
+          Name: EKF-SLAM path
+          Pose Style: None
+          Topic:
+            Depth: 5
+            Durability Policy: Volatile
+            History Policy: Keep Last
+            Reliability Policy: Reliable
+            Value: /robot3/ekf_slam/path
           Value: true
   Enabled: true
   Global Options:

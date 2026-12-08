@@ -21,6 +21,19 @@
         <gz_frame_id>${ns}/imu_link</gz_frame_id>
         <always_on>true</always_on>
         <update_rate>50</update_rate>
+        <!-- MEMS-gyro-like noise, so fusing it is not trivially perfect -->
+        <imu>
+          <angular_velocity>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.01</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.01</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.01</stddev></noise></z>
+          </angular_velocity>
+          <linear_acceleration>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.05</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.05</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.05</stddev></noise></z>
+          </linear_acceleration>
+        </imu>
       </sensor>
     </gazebo>
   </xacro:macro>
