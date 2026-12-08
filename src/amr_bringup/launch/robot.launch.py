@@ -45,6 +45,8 @@ def robot(context):
     use_sim_time = arg('use_sim_time')                  # for included launch files
     sim_time = use_sim_time.lower() in ('true', '1')    # for node parameters
     run_slam, run_nav2 = arg('slam'), arg('nav2')
+    on = lambda name: arg(name).lower() in ('true', '1')  # noqa: E731
+    ekf_odom, ekf_slam, ekf_eval = on('ekf_odom'), on('ekf_slam'), on('ekf_eval')
 
     robot_description = ParameterValue(
         Command(['xacro ', os.path.join(pkg_desc, 'urdf', 'robot.urdf.xacro'),
@@ -71,24 +73,57 @@ def robot(context):
         output='screen',
     )
 
-    # Gazebo <-> ROS for this robot. The TrackedVehicle's odom -> base TF goes
-    # out on a per-robot gz topic and joins the shared /tf here.
+    # Gazebo <-> ROS for this robot.
+    #  - With ekf_odom (default), the drive's odometry arrives as odom_drive,
+    #    amr_ekf's ekf_odom fuses it with the IMU into `odom` and publishes the
+    #    odom -> base TF; the drive's own TF is not bridged.
+    #  - Without, the drive's odometry is `odom` and its TF joins /tf.
+    bridge_args = [
+        f'/{ns}/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
+        f'/{ns}/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
+        f'/{ns}/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
+        f'/{ns}/imu@sensor_msgs/msg/Imu[gz.msgs.IMU',
+        # simulation-only ground truth, for amr_ekf's evaluator
+        f'/{ns}/ground_truth@nav_msgs/msg/Odometry[gz.msgs.Odometry',
+    ]
+    if ekf_odom:
+        remappings = [(f'/{ns}/odom', f'/{ns}/odom_drive')]
+    else:
+        bridge_args.append(f'/{ns}/tf_gz@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V')
+        remappings = [(f'/{ns}/tf_gz', '/tf')]
     bridge = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
         name='gz_bridge',
         namespace=ns,
-        arguments=[
-            f'/{ns}/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
-            f'/{ns}/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
-            f'/{ns}/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
-            f'/{ns}/imu@sensor_msgs/msg/Imu[gz.msgs.IMU',
-            f'/{ns}/tf_gz@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V',
-        ],
-        remappings=[(f'/{ns}/tf_gz', '/tf')],
+        arguments=bridge_args,
+        remappings=remappings,
         parameters=[{'use_sim_time': sim_time}],
         output='screen',
     )
+
+    ekf_nodes = []
+    if ekf_odom:
+        ekf_nodes.append(Node(
+            package='amr_ekf', executable='ekf_odom', name='ekf_odom', namespace=ns,
+            parameters=[{'use_sim_time': sim_time,
+                         'odom_frame': f'{ns}/odom',
+                         'base_frame': f'{ns}/base_footprint'}],
+            output='screen'))
+    if ekf_slam:
+        ekf_nodes.append(Node(
+            package='amr_ekf', executable='ekf_slam', name='ekf_slam', namespace=ns,
+            parameters=[{'use_sim_time': sim_time,
+                         'map_frame': f'{ns}/map',
+                         'base_frame': f'{ns}/base_footprint'}],
+            output='screen'))
+    if ekf_eval:
+        ekf_nodes.append(TimerAction(period=3.0, actions=[Node(
+            package='amr_ekf', executable='ekf_evaluator', name='ekf_evaluator', namespace=ns,
+            parameters=[{'use_sim_time': sim_time, 'robot': ns, 'ekf_odom': ekf_odom,
+                         'csv_path': arg('ekf_csv_dir') and
+                         os.path.join(arg('ekf_csv_dir'), f'{ns}_pose_errors.csv')}],
+            output='screen')]))
 
     map_anchor = Node(
         package='tf2_ros',
@@ -112,7 +147,7 @@ def robot(context):
         condition=IfCondition(run_nav2),
     )])
 
-    return [robot_state_publisher, spawn, bridge, map_anchor, slam, nav2]
+    return [robot_state_publisher, spawn, bridge, map_anchor, slam, nav2, *ekf_nodes]
 
 
 def generate_launch_description():
@@ -124,6 +159,14 @@ def generate_launch_description():
         DeclareLaunchArgument('use_sim_time', default_value='true'),
         DeclareLaunchArgument('slam', default_value='true'),
         DeclareLaunchArgument('nav2', default_value='true'),
+        DeclareLaunchArgument('ekf_odom', default_value='true',
+                              description='Fuse track odometry + IMU with an EKF'),
+        DeclareLaunchArgument('ekf_slam', default_value='true',
+                              description='Run landmark EKF-SLAM alongside slam_toolbox'),
+        DeclareLaunchArgument('ekf_eval', default_value='true',
+                              description='Score the estimators against ground truth (sim)'),
+        DeclareLaunchArgument('ekf_csv_dir', default_value='',
+                              description='Directory for per-robot pose-error CSVs'),
         SetEnvironmentVariable('GZ_PARTITION', gz_partition()),
         OpaqueFunction(function=robot),
     ])

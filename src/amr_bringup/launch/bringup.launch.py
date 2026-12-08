@@ -4,7 +4,9 @@
     ros2 launch amr_bringup bringup.launch.py num_robots:=1
     ros2 launch amr_bringup bringup.launch.py explore:=false headless:=true
 
-Per robot (namespace robotN): Gazebo model + bridge, slam_toolbox and Nav2.
+Per robot (namespace robotN): Gazebo model + bridge, slam_toolbox and Nav2,
+plus amr_ekf's EKF odometry (track odometry + IMU), landmark EKF-SLAM and an
+evaluator that scores them against Gazebo's ground truth.
 Fleet level: map_merger fuses the robots' maps into the shared /map that
 every robot plans on, and fleet_explorer hands each robot its own frontier.
 """
@@ -22,6 +24,7 @@ from launch_ros.actions import Node
 # Docks on the west side of the warehouse, facing the racks.
 WAREHOUSE_POSES = '-5.0,-1.2,0.0; -5.0,0.0,0.0; -5.0,1.2,0.0'
 ROBOT_STAGGER = 10.0   # seconds between robots
+EKF_ARGS = ('ekf_odom', 'ekf_slam', 'ekf_eval', 'ekf_csv_dir')
 
 
 def parse_poses(text):
@@ -53,6 +56,7 @@ def fleet(context):
             launch_arguments={
                 'namespace': ns, 'x': str(x), 'y': str(y), 'yaw': str(yaw),
                 'use_sim_time': use_sim_time,
+                **{k: LaunchConfiguration(k) for k in EKF_ARGS},
             }.items())]))
 
     actions.append(TimerAction(period=4.0, actions=[Node(
@@ -104,6 +108,14 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz', default_value='true'),
         DeclareLaunchArgument('headless', default_value='false',
                               description='Gazebo server only, no Gazebo GUI'),
+        DeclareLaunchArgument('ekf_odom', default_value='true',
+                              description='Fuse track odometry + IMU with an EKF'),
+        DeclareLaunchArgument('ekf_slam', default_value='true',
+                              description='Run landmark EKF-SLAM alongside slam_toolbox'),
+        DeclareLaunchArgument('ekf_eval', default_value='true',
+                              description='Score the estimators against ground truth (sim)'),
+        DeclareLaunchArgument('ekf_csv_dir', default_value='',
+                              description='Directory for per-robot pose-error CSVs'),
         gazebo,
         OpaqueFunction(function=fleet),
         rviz,
